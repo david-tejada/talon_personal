@@ -1,0 +1,10 @@
+list: user.github_repo
+-
+flow: david-tejada/flou
+rango: david-tejada/rango
+rango talon: david-tejada/rango-talon
+personal: david-tejada/talon_personal
+vowen: david-tejada/talon-vowen-bridge
+notes: david-tejada/notes
+community: talonhub/community
+cursorless: cursorless-dev/cursorless
