@@ -10,7 +10,7 @@ visit {user.website}:
   sleep(100ms)
   user.rango_command_without_target("focusOrCreateTabByUrl", website)
 
-visit {user.github_repo} issue <number>:
+visit {user.github_repo} <number>:
   user.switcher_launch("/Applications/Brave Browser.app")
   sleep(100ms)
   user.rango_command_without_target("focusOrCreateTabByUrl", "https://github.com/{github_repo}/issues/{number}")

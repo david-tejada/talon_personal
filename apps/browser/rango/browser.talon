@@ -12,5 +12,5 @@ storage sync clear: "await browser.storage.sync.clear()"
 storage sync get bytes in use:
   user.insert_snippet("await browser.storage.sync.getBytesInUse($0)")
 
-visit {user.github_repo} issue <number>:
+visit {user.github_repo} <number>:
   user.rango_focus_or_create_tab_by_url("https://github.com/{github_repo}/issues/{number}")
