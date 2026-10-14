@@ -11,3 +11,4 @@ settings():
   user.model_endpoint = "llm"
   # If the llm binary is not found on Talon's PATH, uncomment and set:
   user.model_llm_path = "/opt/homebrew/bin/llm"
+tag(): user.experimental_window_layout
