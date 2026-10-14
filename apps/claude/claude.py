@@ -19,6 +19,8 @@ SESSIONS_DIR = (
     Path.home() / "Library/Application Support/Claude/claude-code-sessions"
 )
 
+BUNDLE = "com.anthropic.claudefordesktop"
+
 # Claude Code keeps each session's transcript here, in a folder named after
 # the session's working directory.
 TRANSCRIPTS_DIR = Path.home() / ".claude/projects"
@@ -221,6 +223,18 @@ def open_in_vscode(path: str, line: int | None):
 # Window elements
 
 
+def expose_page_content(target: ui.App):
+    """Make the app show its page content (buttons, prompt box, scroll areas)
+    to accessibility tools. Electron apps only do that when asked, and since
+    the October 2026 update the Claude app no longer does it by itself."""
+    if target.bundle != BUNDLE:
+        return
+    try:
+        target.element.AXManualAccessibility = True
+    except Exception as error:
+        print(f"Could not expose the Claude app's page content: {error}")
+
+
 def find_element(role: str, description: str):
     """Return the first element in the active window with this accessibility
     role and description"""
@@ -406,6 +420,10 @@ class DictatingActions:
 
 
 def on_ready():
+    for running in ui.apps(bundle=BUNDLE):
+        expose_page_content(running)
+    ui.register("app_launch", expose_page_content)
+    ui.register("app_activate", expose_page_content)
     update_list()
     cron.interval("10s", update_list)
 
