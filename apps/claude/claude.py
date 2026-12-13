@@ -1,6 +1,7 @@
 # Voice commands for the Claude desktop app (Code tab): switching sessions,
 # opening numbered links, scrolling, focusing the prompt box and dictating
-# with the app's own mic.
+# with the app's own mic. Dictating and focusing the prompt box also work on
+# the chat page.
 
 import json
 import math
@@ -10,6 +11,7 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
+from typing import Callable
 from urllib.parse import unquote
 
 from talon import Context, Module, actions, app, cron, ctrl, settings, ui
@@ -52,6 +54,16 @@ POINTS_PER_SCROLL_UNIT = 0.8
 # command sends. "upper all" sends the most.
 MAX_SCROLL_UNITS = 30000
 MAX_EVENTS = 100
+
+# Accessibility labels of the mic buttons. On the Code page the mic is one
+# checkbox that reads "Stop dictation" while recording; on the chat page it's
+# a button that gives way to "Finish dictation" and "Cancel dictation". The
+# prompt box is found by "prompt" in its label, which differs by page:
+# "Prompt", "Write your prompt to Claude", "Incognito chat. Write your prompt
+# to Claude".
+DICTATE_LABELS = {"Dictate"}
+FINISH_LABELS = {"Stop dictation", "Finish dictation"}
+BUTTON_ROLES = {"AXCheckBox", "AXButton"}
 
 mod = Module()
 mod.list("claude_session", "Titles of Claude Code sessions in the desktop app")
@@ -235,13 +247,13 @@ def expose_page_content(target: ui.App):
         print(f"Could not expose the Claude app's page content: {error}")
 
 
-def find_element(role: str, description: str):
-    """Return the first element in the active window with this accessibility
-    role and description"""
+def find_element(roles: set[str], matches: Callable[[str], bool]):
+    """Return the first element in the active window with one of these
+    accessibility roles and a description that matches"""
 
     def walk(el):
         try:
-            if el.get("AXRole") == role and el.get("AXDescription") == description:
+            if el.get("AXRole") in roles and matches(el.get("AXDescription") or ""):
                 return el
             for child in el.children:
                 found = walk(child)
@@ -254,8 +266,8 @@ def find_element(role: str, description: str):
     return walk(ui.active_window().element)
 
 
-def find_record_button():
-    return find_element("AXCheckBox", "Press and hold to record")
+def find_prompt():
+    return find_element({"AXTextArea"}, lambda label: "prompt" in label.lower())
 
 
 def find_scroller(target: str):
@@ -372,7 +384,7 @@ class Actions:
 
     def claude_focus_prompt():
         """Put the cursor in the prompt box"""
-        prompt = find_element("AXTextArea", "Prompt")
+        prompt = find_prompt()
         if prompt is None:
             app.notify("No prompt box found")
             return
@@ -381,9 +393,9 @@ class Actions:
     def claude_dictate_start():
         """Start recording with the Claude app's own mic instead of Talon"""
         global _started_monotonic
-        button = find_record_button()
+        button = find_element(BUTTON_ROLES, DICTATE_LABELS.__contains__)
         if button is None:
-            app.notify("No record button found")
+            app.notify("No Dictate button found")
             return
         button.perform("AXPress")
         actions.speech.disable()
@@ -391,12 +403,12 @@ class Actions:
         print(f"[claude_dictate] started at {_started_monotonic}")
         ctx.tags = ["user.claude_dictating"]
 
-    def claude_dictate_submit():
-        """Stop the Claude app's recording and send the message"""
-        button = find_record_button()
+    def claude_dictate_finish():
+        """Stop the Claude app's recording, leaving its words in the prompt
+        box to correct before you send them"""
+        button = find_element(BUTTON_ROLES, FINISH_LABELS.__contains__)
         if button is not None:
             button.perform("AXPress")
-        actions.key("enter")
         actions.speech.enable()
         ctx.tags = []
 
@@ -415,8 +427,8 @@ class DictatingActions:
         if elapsed < grace:
             print(f"[claude_dictate] pop ignored at {elapsed:.3f}s (grace {grace}s)")
             return
-        print(f"[claude_dictate] pop accepted at {elapsed:.3f}s, submitting")
-        actions.user.claude_dictate_submit()
+        print(f"[claude_dictate] pop accepted at {elapsed:.3f}s, finishing")
+        actions.user.claude_dictate_finish()
 
 
 def on_ready():
